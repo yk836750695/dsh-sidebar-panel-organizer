@@ -8,11 +8,11 @@
   "main": "index.js",
   "repository": {
     "type": "git",
-    "url": "https://github.com/<your-github-user>/dsh-sidebar-panel-organizer.git"
+    "url": "https://github.com/yk836750695/dsh-sidebar-panel-organizer.git"
   },
-  "homepage": "https://github.com/<your-github-user>/dsh-sidebar-panel-organizer#readme",
+  "homepage": "https://github.com/yk836750695/dsh-sidebar-panel-organizer#readme",
   "bugs": {
-    "url": "https://github.com/<your-github-user>/dsh-sidebar-panel-organizer/issues"
+    "url": "https://github.com/yk836750695/dsh-sidebar-panel-organizer/issues"
   },
   "exports": {
     ".": "./index.js",
