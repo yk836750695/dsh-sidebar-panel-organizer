@@ -1,0 +1,7 @@
+# 把本插件的 Host 行插入 profile；浏览器端由 package.json 的 dsh.client 自动加载。
+# mode 可选值：unpin（默认，启动后自动取消固定）、topbar（移到标题栏「插件」菜单）、off（关闭）。
+- insert:
+    - id: sidebar-panel-organizer
+      name: dsh-sidebar-panel-organizer
+      config:
+        mode: unpin

@@ -1,0 +1,61 @@
+{
+  "name": "dsh-sidebar-panel-organizer",
+  "version": "0.1.5",
+  "license": "MIT",
+  "description": "整理 DSH 左侧栏的全局面板入口：按设置自动取消固定，或移到 Windows 标题栏的「插件」下拉菜单。",
+  "icon": "icon.svg",
+  "type": "module",
+  "main": "index.js",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/<your-github-user>/dsh-sidebar-panel-organizer.git"
+  },
+  "homepage": "https://github.com/<your-github-user>/dsh-sidebar-panel-organizer#readme",
+  "bugs": {
+    "url": "https://github.com/<your-github-user>/dsh-sidebar-panel-organizer/issues"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale",
+    "docs",
+    "scripts",
+    "icon.svg",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "dsh": "0.3.x"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/schemastery": "^3.20.0"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/schemastery": {
+      "optional": false
+    }
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-slots"
+      ]
+    }
+  }
+}

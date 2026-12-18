@@ -1,0 +1,44 @@
+# 变更记录
+
+## 0.1.5 — 2026-12-18
+
+- 准备 GitHub 发布：移除 `private`，补充 `license: MIT`、`repository`/`homepage`/`bugs` 占位字段（发布前把 `<your-github-user>` 改成实际用户名）；新增 `LICENSE`（MIT）、`.gitignore`（忽略截图 `系统子窗口.png`、node_modules、*.tgz 等）；`files` 加入 `LICENSE`。
+- README 增加「通过 GitHub 安装」说明与命令。
+
+## 0.1.4 — 2026-12-18
+
+- `engines.dsh` 从 `^0.3.0-rc.2` 改为 `0.3.x`，覆盖整个 0.3 系列（DSH 的兼容性检查用 `semver.satisfies(version, range, { includePrerelease: true })`，因此 0.3 的 rc 预发布版本也包含在内）。
+
+## 0.1.3 — 2026-12-17
+
+- 顶部「插件」下拉菜单加宽左右留白：菜单容器 `padding: 4px 6px`、菜单项 `padding: 0 12px`，文字左右到边缘各约 16-18 CSS px（接近原生菜单一个字符宽度的留白），不再贴边。
+- 新增插件自己的左侧栏入口：注册 `sidebar.panellist`（id `sidebar-panel-organizer`，order 2，图标为自绘 24 网格线性图标）+ `main` 整页配置界面（标题、说明、模式选择表单、本模式提示、文档指引）。点击左侧栏「侧栏面板整理」即可直接配置，不必再进「插件」页的行配置；`topbar` 模式下标题栏「插件」下拉也会自动列出它。
+- `ConfigPage` 支持 `heading: false` 以便复用；中英文文案补全（23 键一致）。
+
+## 0.1.2 — 2026-12-16
+
+- 按用户提供的原生「编辑」子菜单截图（200% 缩放）重新校准顶部「插件」菜单：
+  - 深色背景改为 `#1f1f1f`（原为 `#2b2b2b`）、启用文字 `#e3e3e3`、深色边框降至 `rgba(255,255,255,0.04)`；
+  - 菜单最小宽从 168px 改为 `94px`（截图中原生菜单为 188 物理像素 = 94 CSS px），`max-width` 320px；
+  - 菜单内边距改为 `4px 2px`，菜单项左右内边距改为 `4px`（文字起始约在 6px 处，贴近截图的 6.5 CSS px）；
+  - 保持实测行高 28 CSS px（截图文本行间距 56 物理像素）、12px 系统字体、4px 菜单项圆角、8px 菜单圆角；
+  - 深色 hover/active 背景改为 `rgba(255,255,255,0.08)`。
+
+## 0.1.1 — 2026-12-16
+
+- **精简插件详情页**：`README.md` 与 `locale/*.json` 的 `meta.description` 只保留安装与使用说明；实现原理移到 `docs/原理与实现.md`。
+- **标题栏「插件」菜单视觉对齐原生子菜单**：改用 Windows 系统 UI 字体（`Segoe UI Variable Text` / `Segoe UI` / `Microsoft YaHei UI`，12px）、28px 行高、4px 内边距、8px 圆角、浅灰/深灰两套配色（随 `prefers-color-scheme`，与 preload 同步的 `nativeTheme.themeSource` 一致）、原生式 hover 背景；去掉 DSH 蓝色焦点描边。
+- **健壮性**：
+  - 取消固定按钮改为 `aria-label`（`panels.unpin` 模板）+ `panelUnpin` 类名精确匹配，避免误点 `sidebar.panel.trailing` 等插槽按钮；找不到安全跳过。
+  - 等侧栏 DOM 静默约 250ms 后统一执行一批取消固定；折叠时等待展开。
+  - 菜单 Tab 可关闭，补 `aria-label` / `aria-controls`；保留编辑器焦点。
+  - 配置表单：dirty 跟踪（未修改禁用保存）、错误 `role=alert`、loading/save 状态反馈；保存同模式不重跑 `unpin`；无标题栏宿主时给出提示。
+  - `@deepseek-ai/schemastery` 改到 `peerDependencies`，修复本地 `link:` 安装时 Host 导入 `ERR_MODULE_NOT_FOUND`。
+- **维护文件**：
+  - 新增 `docs/原理与实现.md`、`docs/升级与修复指南.md`、`CHANGELOG.md`。
+  - 新增 `scripts/check-compat.mjs`（对 app.asar 的契约检查，当前 22/22 通过）与 `scripts/asar-read.mjs`（asar 内文件读取）。
+- **验证**：JS 语法、manifest/locale/patch/schema 校验通过；recompose 后 Host/Client 激活正常；页面视觉与保存往返未目视验证（本会话无浏览器控制）。
+
+## 0.1.0 — 2026-12-16
+
+- 初版：Host 端 volatile `mode` 配置 + `/sidebar-panel-organizer/config` 路由；Client 端 `unpin`/`topbar`/`off` 三种模式 + `plugins.row.config` 配置表单；本地安装于 `desktop` profile（`link:`）。

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" fill="none">
+  <!-- 左侧栏：面板导航 -->
+  <rect x="4.5" y="7" width="11" height="22" rx="3" stroke="#5B6573" stroke-width="1.8"/>
+  <path d="M7.5 12h5M7.5 16h5" stroke="#5B6573" stroke-width="1.8" stroke-linecap="round"/>
+  <!-- 顶部菜单条：新增的「插件」菜单 -->
+  <rect x="19.5" y="7" width="12.5" height="6" rx="3" fill="#3B6FE0"/>
+  <path d="M23 10h5.5" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"/>
+  <!-- 被移走的条目：从侧栏升向顶部菜单 -->
+  <rect x="7.5" y="22" width="5" height="3" rx="1.5" fill="#3B6FE0"/>
+  <path d="M18 21.5c2.8-1.2 4.6-4.1 5.2-7.2" stroke="#3B6FE0" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M20.9 15.6 23.3 14l2.1 2.1" stroke="#3B6FE0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- 会话列表 -->
+  <path d="M20 27.5h11M20 31h7.5" stroke="#5B6573" stroke-width="1.8" stroke-linecap="round"/>
+</svg>

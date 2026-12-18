@@ -1,0 +1,12 @@
+# 本地截图与对比材料（不随插件发布）
+系统子窗口.png
+
+# 依赖与构建缓存
+node_modules/
+.npm/
+*.tgz
+
+# 编辑器 / 系统
+.DS_Store
+Thumbs.db
+.vscode/
