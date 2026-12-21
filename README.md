@@ -54,6 +54,10 @@ DSH 插件：整理左侧栏「全局面板」里的入口（本机为「插件�
 - 已验证：语法、清单解析、schema 校验；本地安装后 Host 激活（`Config.listConfigs` 显示 `mode` volatile）；Client 激活并在 `plugins.row.config` 注册 active；`scripts/check-compat.mjs` 当前 22/22 通过。
 - 未验证：本会话无浏览器控制，页面实际视觉、菜单点击、配置页保存往返需在 DSH 界面确认。
 
+## 许可
+
+本项目从 `0.1.6` 起采用 **MITNC-1.0（MIT + NO CLAUDE License）**，完整条款见 [LICENSE](LICENSE)。该协议在 MIT 风格条款上排除 Anthropic, PBC 及其关联方/代表/爬虫与训练管线，并保留文本与数据挖掘权利；属于 source-available（非 OSI 开源 / FSF 自由软件），SPDX 标识符为 `LicenseRef-MITNC-1.0`（npm 的 `license` 字段按协议说明写为 `SEE LICENSE IN LICENSE`）。协议原文来自 <https://github.com/the-shop/mitnc>（Copyright (c) 2026 The Shop），本项目仅替换了版权持有者一行。
+
 ## 来源
 
 - 会话：`session-ffe3d36e-6ab1-4f82-9734-dccd626e7770`（2026-12-16）

@@ -1,5 +1,10 @@
 # 变更记录
 
+## 0.1.6 — 2026-12-21
+
+- **更换许可证为 MITNC-1.0（MIT + NO CLAUDE License）**：`LICENSE` 替换为 <https://github.com/the-shop/mitnc> 的 `MITNC-1.0` 原文（版权行改为 `Copyright (c) 2026 yukang`），保留其 `SPDX-License-Identifier: LicenseRef-MITNC-1.0`；`package.json` 的 `license` 按该协议 README 的要求改为 `SEE LICENSE IN LICENSE`；README 增加「许可」一节。
+- MITNC-1.0 属 source-available（非 OSI 开源）：在 MIT 风格条款基础上排除 Anthropic, PBC 及其关联方、代表人员、爬虫与训练/评测管线，并保留 TDM 权利。
+
 ## 0.1.5 — 2026-12-18
 
 - 准备 GitHub 发布：移除 `private`，补充 `license: MIT`、`repository`/`homepage`/`bugs` 占位字段（发布前把 `<your-github-user>` 改成实际用户名）；新增 `LICENSE`（MIT）、`.gitignore`（忽略截图 `系统子窗口.png`、node_modules、*.tgz 等）；`files` 加入 `LICENSE`。
