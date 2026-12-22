@@ -1,6 +1,6 @@
 {
   "name": "dsh-sidebar-panel-organizer",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "license": "SEE LICENSE IN LICENSE",
   "description": "整理 DSH 左侧栏的全局面板入口：按设置自动取消固定，或移到 Windows 标题栏的「插件」下拉菜单；还可在标题栏「插件」右侧加一个「设置」下拉，直接打开设置里的各个分区。",
   "icon": "icon.svg",

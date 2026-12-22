@@ -1,5 +1,12 @@
 # 变更记录
 
+## 0.1.8 — 2026-12-22
+
+- **修复标题栏下拉菜单字体与原生子菜单不一致**：`SHADOW_CSS` 不再硬编码 `"Segoe UI Variable Text"` 优先，改为使用 CSS 系统字体关键字 `font: menu`（Chromium 从 `NONCLIENTMETRICS.lfMenuFont` 取值，与 Win32 原生菜单同源；本机中文 Windows 为 `Microsoft YaHei UI` 12px）。旧写法会让英文/数字走 Segoe UI、中文回退微软雅黑，与原生菜单（全部字符同一系统菜单字体）看起来不同。
+  - 菜单项 `[role="menuitem"]` 与空状态改为 `font: inherit`（继承菜单容器的系统菜单字体）；`line-height: 16px` 与 28px 行高、边距不变。
+  - 保留 `"Microsoft YaHei UI", "Segoe UI", sans-serif` 作为不支持 `font: menu` 时的回退。
+- 兼容性检查不变（8 组 28 个标记）；本机无界面自动化授权，未做原生菜单并排截图实测，用 Edge headless 验证了 `font: menu` 的计算字体（`12px "Microsoft YaHei UI"`）与菜单渲染。
+
 ## 0.1.7 — 2026-12-22
 
 - **标题栏新增「设置」下拉菜单（默认开启）**：`topbar` 模式下，Windows 标题栏「插件」右侧新增「设置」主菜单，子菜单列出 DSH 设置里的全部已注册分区（`settings.section` 槽：内置的「账号与余额」「通用设置」「模型」「Agent 预设」，以及插件添加的「网络代理」「Command Code」「状态文案」等），点击后直接打开设置面板并切到对应分区，等价于「左下角头像 → 设置 → 某分区」。

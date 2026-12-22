@@ -100,7 +100,11 @@ window.__ModuleLoader__.load({
 
     // 注入到 preload 的 Windows 标题栏菜单条（open shadow root）内，只选择带本插件数据属性的节点。
     // 菜单视觉对齐 Windows 标题栏原生子菜单（「应用」「编辑」的 popup，200% 缩放下实测：
-    // 菜单宽 94 CSS px、行高 28 CSS px、12px 系统 UI 字体、深色底 #1f1f1f / 文字 #e3e3e3）。
+    // 菜单宽 94 CSS px、行高 28 CSS px、深色底 #1f1f1f / 文字 #e3e3e3）。
+    // 字体用 CSS 系统字体关键字 `font: menu`：Chromium 从系统 NONCLIENTMETRICS.lfMenuFont 取值，
+    // 与 Win32 原生菜单（「应用」「编辑」的 popup）完全同源——本机中文 Windows 为 Microsoft YaHei UI 12px。
+    // 不能再硬编码 "Segoe UI Variable Text" 优先：那会让英文/数字走 Segoe、中文回退到别的字体，
+    // 与原生菜单（全部字符由系统菜单字体渲染）看起来不一致。前面的 font-family 等声明仅作旧内核回退。
     // 并随 prefers-color-scheme 切换明暗（preload 会把 nativeTheme.themeSource 同步为 DSH 主题）。
     const SHADOW_CSS = `
 [${TRIGGER_ATTR}] { cursor: default; }
@@ -115,8 +119,10 @@ window.__ModuleLoader__.load({
   background: #f9f9f9;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
   color: #1a1a1a;
-  font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif;
-  font-size: 12px; font-weight: 400; line-height: 16px; letter-spacing: normal;
+  font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
+  font-size: 12px; font-weight: 400; letter-spacing: normal;
+  font: menu;
+  line-height: 16px;
   text-align: left;
 }
 @media (prefers-color-scheme: dark) {
@@ -133,7 +139,7 @@ window.__ModuleLoader__.load({
   width: 100%; height: 28px; flex: none; margin: 0; padding: 0 12px;
   border: 0; border-radius: 4px;
   background: transparent; color: inherit;
-  font-family: inherit; font-size: 12px; font-weight: 400; line-height: 16px;
+  font: inherit; line-height: 16px;
   text-align: left; cursor: default;
 }
 [${MENU_ATTR}] > [role="menuitem"]:hover,
@@ -156,7 +162,7 @@ window.__ModuleLoader__.load({
 }
 [${MENU_ATTR}] > [data-dsh-sbo-empty] {
   padding: 6px 4px; color: #6b6b6b;
-  font-size: 12px; line-height: 16px;
+  font: inherit; line-height: 16px;
 }
 @media (prefers-color-scheme: dark) {
   [${MENU_ATTR}] > [data-dsh-sbo-empty] { color: #b3b3b3; }
