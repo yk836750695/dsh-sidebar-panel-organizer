@@ -1,5 +1,15 @@
 # 变更记录
 
+## 0.1.7 — 2026-12-22
+
+- **标题栏新增「设置」下拉菜单（默认开启）**：`topbar` 模式下，Windows 标题栏「插件」右侧新增「设置」主菜单，子菜单列出 DSH 设置里的全部已注册分区（`settings.section` 槽：内置的「账号与余额」「通用设置」「模型」「Agent 预设」，以及插件添加的「网络代理」「Command Code」「状态文案」等），点击后直接打开设置面板并切到对应分区，等价于「左下角头像 → 设置 → 某分区」。
+  - 实现：读取 `sidebar.settings` 槽里设置外壳的共享 store（`store.create()` 返回的单例），调用 `actions.openSection(id)`——与设置面板左侧导航、快捷键 `settings.open` 同一条路径；菜单项按 `order` 排序、`label` 每次读取时求值（跟随语言切换）。
+  - 菜单项实时：订阅 `settings.section` / `sidebar.settings` 槽变更；设置外壳不可用或没有任何分区时自动隐藏「设置」入口（不隐藏左侧栏）。
+- **新配置字段 `settingsMenu`（volatile，默认 `true`）**：Host `Config` 增加布尔开关；`/sidebar-panel-organizer/config` 的 GET 返回 `{ mode, settingsMenu }`，POST 可只更新 `mode`、只更新 `settingsMenu` 或两者一起（保持向后兼容）。
+- **配置页**：`plugins.row.config` 表单增加「在标题栏增加『设置』菜单」勾选项，与模式一起保存；保存/加载/错误状态沿用原有逻辑；非 `topbar` 模式下勾选会给出「当前模式不会显示」的提示。
+- **键盘与无障碍**：两个下拉共用一套键盘处理（←/→ 在「应用」「编辑」「插件」「设置」间循环；↓ 打开并聚焦首项；↑/↓/Home/End 移动；Esc 关闭并归还焦点；Tab/点击外部/blur/resize 关闭）；触发按钮带 `aria-haspopup="menu"`、`aria-expanded`、`aria-controls`，菜单项带 `data-dsh-sbo-setting="<分区 id>"`。
+- **兼容性检查**：`scripts/check-compat.mjs` 增加「设置外壳 store 与 settings.section」「槽账本读取 API（ctx.slots）」两组，共 8 组 28 个标记；当前 app.asar（@deepseek-ai/dsh-desktop 0.3.0-rc.4）全部通过。
+
 ## 0.1.6 — 2026-12-21
 
 - **更换许可证为 MITNC-1.0（MIT + NO CLAUDE License）**：`LICENSE` 替换为 <https://github.com/the-shop/mitnc> 的 `MITNC-1.0` 原文（版权行改为 `Copyright (c) 2026 yukang`），保留其 `SPDX-License-Identifier: LicenseRef-MITNC-1.0`；`package.json` 的 `license` 按该协议 README 的要求改为 `SEE LICENSE IN LICENSE`；README 增加「许可」一节。

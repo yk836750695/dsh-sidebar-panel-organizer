@@ -8,6 +8,10 @@
  *             之后注入「插件」下拉菜单，列出 sidebar.panellist 的全部动态条目；点击调用
  *             ctx.layout.selectPanel(id) 打开对应面板。没有标题栏宿主（浏览器 / macOS / 全屏）
  *             时不隐藏侧栏，避免入口全部消失。
+ *             另由 volatile 配置 `settingsMenu`（默认开启）控制：在「插件」右侧再注入「设置」
+ *             下拉菜单，列出 settings.section 槽里全部已注册分区（账号与余额、通用设置、
+ *             插件添加的分区……），点击调用设置外壳 store 的 actions.openSection(id)，
+ *             等价于左下角头像 → 设置 → 某分区。
  *
  * 另注册 `plugins.row.config` 插槽，在「插件」页的本插件行提供模式设置表单，
  * 通过 Host 路由 /sidebar-panel-organizer/config 读取与保存（写入 cordis patch 的 volatile 配置）。
@@ -34,7 +38,9 @@ window.__ModuleLoader__.load({
     const DICTS = {
       zh: {
         menu: '插件',
+        settingsMenu: '设置',
         empty: '暂无可用的面板',
+        emptySettings: '暂无可用的设置项',
         settingsTitle: '左侧栏面板入口',
         settingsNote: '选择开启后如何处理左侧栏「全局面板」中的入口。保存后立即生效，重启或刷新页面仍保持。',
         modeUnpin: '自动取消固定',
@@ -43,6 +49,9 @@ window.__ModuleLoader__.load({
         modeTopbarHint: '隐藏左侧栏的面板入口，并在 Windows 标题栏的「应用」「编辑」之后增加「插件」下拉菜单，列出全部面板入口。「新会话」下方直接显示会话列表；仅在 Windows 桌面版生效。',
         modeOff: '关闭',
         modeOffHint: '保持 DSH 默认布局，不做任何处理。',
+        settingsMenuTitle: '在标题栏增加「设置」菜单',
+        settingsMenuHint: '在 Windows 标题栏「插件」右侧增加「设置」下拉菜单，列出设置里的各个分区（如「账号与余额」「通用设置」以及插件添加的「网络代理」等）。点击后直接打开设置中的对应分区，等价于左下角头像 → 设置 → 某分区。仅在「移到标题栏『插件』菜单」模式下显示。',
+        settingsMenuInactive: '「设置」菜单只在「移到标题栏『插件』菜单」模式下显示，当前模式不会出现。',
         save: '保存',
         saving: '保存中…',
         saved: '已保存，立即生效',
@@ -59,7 +68,9 @@ window.__ModuleLoader__.load({
       },
       en: {
         menu: 'Plugins',
+        settingsMenu: 'Settings',
         empty: 'No panels available',
+        emptySettings: 'No settings sections available',
         settingsTitle: 'Sidebar panel entries',
         settingsNote: "Choose how the entries under the left sidebar's Global panels are handled. Changes take effect immediately and persist across restarts and reloads.",
         modeUnpin: 'Unpin automatically',
@@ -68,6 +79,9 @@ window.__ModuleLoader__.load({
         modeTopbarHint: 'Hide the sidebar panel entries and add a Plugins dropdown after Application and Edit in the Windows title bar, listing every panel entry. The session list then sits directly below New Session. Windows desktop only.',
         modeOff: 'Off',
         modeOffHint: 'Keep the DSH default layout and change nothing.',
+        settingsMenuTitle: 'Add a Settings menu to the title bar',
+        settingsMenuHint: 'Add a Settings dropdown to the right of Plugins in the Windows title bar. It lists every settings section (such as Account and balance, General, and plugin-added sections like Network proxy) and opens that section directly, the same as the sidebar avatar → Settings → section.',
+        settingsMenuInactive: 'The Settings menu only appears in the Move to the title bar Plugins menu mode; it is hidden in the current mode.',
         save: 'Save',
         saving: 'Saving…',
         saved: 'Saved and applied',
@@ -424,12 +438,16 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * topbar 模式：隐藏左侧栏面板导航，在 Windows 标题栏菜单条末尾加「插件」下拉。
+     * topbar 模式：隐藏左侧栏面板导航，在 Windows 标题栏菜单条末尾加「插件」下拉；
+     * 开启 settingsMenu 时，再在「插件」右侧加一个「设置」下拉，列出 settings.section
+     * 的全部已注册分区（账号与余额、通用设置、插件添加的分区……），点击后直接打开
+     * 设置里的对应分区（等价于左下角头像 → 设置 → 某分区）。
      * 没有可用的标题栏宿主时不隐藏侧栏，保证入口不会丢失。
      */
-    function startTopbar(ctx, t) {
+    function startTopbar(ctx, t, options) {
       const doc = document
       const win = doc.defaultView || window
+      const settingsMenuEnabled = !options || options.settingsMenu !== false
 
       let stopped = false
       let scheduled = false
@@ -445,10 +463,22 @@ window.__ModuleLoader__.load({
       let root = null
       let bar = null
       let barKeyTarget = null
-      let trigger = null
-      let menu = null
+      let pluginsTrigger = null
+      let pluginsMenu = null
+      let settingsTrigger = null
+      let settingsMenu = null
       let shadowStyle = null
-      let open = false
+      let openKind = null
+      let settingsShellSource = null
+      let settingsShellInstance = null
+
+      function triggerOf(kind) {
+        return kind === 'settings' ? settingsTrigger : pluginsTrigger
+      }
+
+      function menuOf(kind) {
+        return kind === 'settings' ? settingsMenu : pluginsMenu
+      }
 
       function hostUsable(el) {
         return !!(el && el.shadowRoot && isElementRendered(el))
@@ -470,6 +500,7 @@ window.__ModuleLoader__.load({
       }
 
       function itemButtons() {
+        const menu = menuOf(openKind)
         if (menu === null) return []
         return Array.from(menu.querySelectorAll('[role="menuitem"]'))
       }
@@ -488,8 +519,11 @@ window.__ModuleLoader__.load({
       }
 
       function closeMenu(returnFocus) {
-        if (!open) return
-        open = false
+        const kind = openKind
+        if (kind === null) return
+        openKind = null
+        const menu = menuOf(kind)
+        const trigger = triggerOf(kind)
         const rootNode = menu !== null && typeof menu.getRootNode === 'function' ? menu.getRootNode() : null
         const active = rootNode && 'activeElement' in rootNode ? rootNode.activeElement : null
         const focusWasInMenu = menu !== null && active !== null && active !== undefined && menu.contains(active)
@@ -527,8 +561,91 @@ window.__ModuleLoader__.load({
           .sort((a, b) => a.order - b.order)
       }
 
-      function renderItems() {
-        if (menu === null) return
+      /**
+       * 设置分区列表来自 DSH 的 `settings.section` 槽：内置的「账号与余额」「通用设置」等
+       * 以及各插件注册的分区（例如「网络代理」）都会在这里出现。按 order 排序，label 每次
+       * 读取时调用（跟随语言切换）。
+       */
+      function readSettingsSections() {
+        let entries = []
+        try {
+          entries = Array.from(ctx.slots.entriesOfSlot('settings.section'))
+        } catch (error) {
+          console.warn('[sidebar-panel-organizer] could not read settings.section entries', error)
+        }
+        return entries
+          .map((entry) => {
+            const options = entry && entry.options ? entry.options : {}
+            const id = options.id
+            if (typeof id !== 'string' || id.length === 0) return null
+            const order = typeof options.order === 'number' ? options.order : 0
+            let label = options.label
+            if (typeof label === 'function') {
+              try { label = label() } catch { label = undefined }
+            }
+            if (typeof label !== 'string' || label.length === 0) label = id
+            return { id, order, label }
+          })
+          .filter(entry => entry !== null)
+          .sort((a, b) => a.order - b.order)
+      }
+
+      /**
+       * 设置外壳（sidebar.settings 槽里的 SettingsRoot）通过 `store.create()` 暴露它的共享
+       * store 实例，使命令等入口与界面共用同一状态（见 DSH 的 shell-store / SettingsRoot）。
+       * 拿到实例后调用 actions.openSection(id) 即可打开设置并切到指定分区。
+       * 缓存实例：仅在 store 句柄变化（DSH 重新组合）时重新取。
+       */
+      function findSettingsShell() {
+        try {
+          const entries = Array.from(ctx.slots.entriesOfSlot('sidebar.settings'))
+          for (const entry of entries) {
+            if (entry && entry.store && typeof entry.store.create === 'function') {
+              if (settingsShellSource !== entry.store) {
+                settingsShellSource = entry.store
+                settingsShellInstance = null
+              }
+              if (settingsShellInstance === null) settingsShellInstance = entry.store.create()
+              if (settingsShellInstance && settingsShellInstance.actions) return settingsShellInstance
+              return null
+            }
+          }
+        } catch (error) {
+          console.warn('[sidebar-panel-organizer] could not resolve the settings shell store', error)
+        }
+        settingsShellSource = null
+        settingsShellInstance = null
+        return null
+      }
+
+      function openSettingsSection(id) {
+        const shell = findSettingsShell()
+        if (shell === null) return false
+        if (typeof shell.actions.openSection === 'function') {
+          shell.actions.openSection(id)
+          return true
+        }
+        if (typeof shell.actions.open === 'function') {
+          shell.actions.open()
+          return true
+        }
+        return false
+      }
+
+      function settingsMenuAvailable() {
+        if (!settingsMenuEnabled) return false
+        if (findSettingsShell() === null) return false
+        return readSettingsSections().length > 0
+      }
+
+      function appendMenuEmpty(menu, text) {
+        const empty = doc.createElement('div')
+        empty.setAttribute('data-dsh-sbo-empty', '')
+        empty.textContent = text
+        menu.appendChild(empty)
+      }
+
+      function renderPanelItems(menu) {
         menu.textContent = ''
         const entries = readPanels()
         let activeId = null
@@ -536,10 +653,7 @@ window.__ModuleLoader__.load({
           activeId = ctx.layout.panelInfo.getSnapshot().activePanelId
         } catch {}
         if (entries.length === 0) {
-          const empty = doc.createElement('div')
-          empty.setAttribute('data-dsh-sbo-empty', '')
-          empty.textContent = t('empty')
-          menu.appendChild(empty)
+          appendMenuEmpty(menu, t('empty'))
           return
         }
         for (const entry of entries) {
@@ -565,7 +679,43 @@ window.__ModuleLoader__.load({
         }
       }
 
-      function positionMenu() {
+      function renderSettingsItems(menu) {
+        menu.textContent = ''
+        const entries = readSettingsSections()
+        if (entries.length === 0) {
+          appendMenuEmpty(menu, t('emptySettings'))
+          return
+        }
+        for (const entry of entries) {
+          const item = doc.createElement('button')
+          item.type = 'button'
+          item.setAttribute('role', 'menuitem')
+          item.tabIndex = -1
+          item.setAttribute('data-dsh-sbo-setting', entry.id)
+          const label = doc.createElement('span')
+          label.textContent = entry.label
+          item.appendChild(label)
+          item.addEventListener('click', (event) => {
+            event.preventDefault()
+            closeMenu(true)
+            if (!openSettingsSection(entry.id)) {
+              console.warn('[sidebar-panel-organizer] could not open settings section', entry.id)
+            }
+          })
+          menu.appendChild(item)
+        }
+      }
+
+      function renderItems(kind) {
+        const menu = menuOf(kind)
+        if (menu === null) return
+        if (kind === 'settings') renderSettingsItems(menu)
+        else renderPanelItems(menu)
+      }
+
+      function positionMenu(kind) {
+        const menu = menuOf(kind)
+        const trigger = triggerOf(kind)
         if (menu === null || trigger === null) return
         const gap = 4
         const margin = 8
@@ -585,18 +735,21 @@ window.__ModuleLoader__.load({
         menu.style.top = Math.round(top) + 'px'
       }
 
-      function openMenu(options) {
+      function openMenu(kind, options) {
+        const menu = menuOf(kind)
+        const trigger = triggerOf(kind)
         if (menu === null || trigger === null || bar === null) return
-        renderItems()
+        if (openKind !== null && openKind !== kind) closeMenu(false)
+        renderItems(kind)
         menu.hidden = false
-        open = true
+        openKind = kind
         trigger.setAttribute('aria-expanded', 'true')
-        positionMenu()
+        positionMenu(kind)
         if (options && options.focusFirst) focusMenuItem(0)
       }
 
       function onMenuKeydown(event) {
-        if (!open) return
+        if (openKind === null) return
         if (event.key === 'Escape') {
           event.preventDefault()
           event.stopPropagation()
@@ -609,7 +762,8 @@ window.__ModuleLoader__.load({
         }
         const items = itemButtons()
         if (items.length === 0) return
-        const rootNode = menu.getRootNode()
+        const menu = menuOf(openKind)
+        const rootNode = menu !== null && typeof menu.getRootNode === 'function' ? menu.getRootNode() : null
         const active = rootNode && 'activeElement' in rootNode ? rootNode.activeElement : doc.activeElement
         let index = items.indexOf(active)
         if (index === -1) {
@@ -636,7 +790,7 @@ window.__ModuleLoader__.load({
           event.preventDefault()
           event.stopPropagation()
           const buttons = barButtons()
-          const triggerIndex = buttons.indexOf(trigger)
+          const triggerIndex = buttons.indexOf(triggerOf(openKind))
           closeMenu(false)
           if (triggerIndex !== -1 && buttons.length > 1) {
             const step = event.key === 'ArrowRight' ? 1 : -1
@@ -659,11 +813,11 @@ window.__ModuleLoader__.load({
         moveBarFocus(next)
       }
 
-      function createMenu() {
+      function createMenu(kind) {
         const el = doc.createElement('div')
-        el.id = 'dsh-sbo-menu'
+        el.id = kind === 'settings' ? 'dsh-sbo-settings-menu' : 'dsh-sbo-menu'
         el.setAttribute('role', 'menu')
-        el.setAttribute(MENU_ATTR, '')
+        el.setAttribute(MENU_ATTR, kind)
         el.hidden = true
         el.tabIndex = -1
         el.addEventListener('pointerdown', (event) => { event.preventDefault() })
@@ -672,29 +826,30 @@ window.__ModuleLoader__.load({
         return el
       }
 
-      function createTrigger() {
+      function createTrigger(kind) {
+        const menuId = kind === 'settings' ? 'dsh-sbo-settings-menu' : 'dsh-sbo-menu'
         const button = doc.createElement('button')
         button.type = 'button'
         button.setAttribute('role', 'menuitem')
         button.setAttribute('aria-haspopup', 'menu')
         button.setAttribute('aria-expanded', 'false')
-        button.setAttribute('aria-controls', 'dsh-sbo-menu')
-        button.setAttribute(TRIGGER_ATTR, '')
+        button.setAttribute('aria-controls', menuId)
+        button.setAttribute(TRIGGER_ATTR, kind)
         button.tabIndex = -1
-        button.textContent = t('menu')
+        button.textContent = kind === 'settings' ? t('settingsMenu') : t('menu')
         button.addEventListener('pointerdown', (event) => { event.preventDefault() })
         button.addEventListener('mousedown', (event) => { event.preventDefault() })
         button.addEventListener('click', (event) => {
           event.preventDefault()
-          if (open) closeMenu(false)
-          else openMenu({ focusFirst: event.detail === 0 })
+          if (openKind === kind) closeMenu(false)
+          else openMenu(kind, { focusFirst: event.detail === 0 })
         })
         button.addEventListener('keydown', (event) => {
           if (event.key === 'ArrowDown') {
             event.preventDefault()
-            if (open) focusMenuItem(0)
-            else openMenu({ focusFirst: true })
-          } else if (event.key === 'Escape' && open) {
+            if (openKind === kind) focusMenuItem(0)
+            else openMenu(kind, { focusFirst: true })
+          } else if (event.key === 'Escape' && openKind === kind) {
             event.preventDefault()
             closeMenu(false)
           }
@@ -703,8 +858,22 @@ window.__ModuleLoader__.load({
       }
 
       function syncLabel() {
-        if (trigger !== null) trigger.textContent = t('menu')
-        if (menu !== null) menu.setAttribute('aria-label', t('menu'))
+        if (pluginsTrigger !== null) pluginsTrigger.textContent = t('menu')
+        if (pluginsMenu !== null) pluginsMenu.setAttribute('aria-label', t('menu'))
+        if (settingsTrigger !== null) settingsTrigger.textContent = t('settingsMenu')
+        if (settingsMenu !== null) settingsMenu.setAttribute('aria-label', t('settingsMenu'))
+      }
+
+      function removeNode(node) {
+        if (node !== null && node.parentNode) node.parentNode.removeChild(node)
+      }
+
+      function dropSettingsUi() {
+        if (openKind === 'settings') closeMenu(false)
+        removeNode(settingsTrigger)
+        removeNode(settingsMenu)
+        settingsTrigger = null
+        settingsMenu = null
       }
 
       function teardownUi() {
@@ -713,15 +882,21 @@ window.__ModuleLoader__.load({
           try { barKeyTarget.removeEventListener('keydown', onBarKeydown, true) } catch {}
           barKeyTarget = null
         }
-        if (trigger !== null && trigger.parentNode) trigger.parentNode.removeChild(trigger)
-        if (menu !== null && menu.parentNode) menu.parentNode.removeChild(menu)
+        removeNode(pluginsTrigger)
+        removeNode(pluginsMenu)
+        removeNode(settingsTrigger)
+        removeNode(settingsMenu)
         if (shadowStyle !== null && shadowStyle.parentNode) shadowStyle.parentNode.removeChild(shadowStyle)
-        trigger = null
-        menu = null
+        pluginsTrigger = null
+        pluginsMenu = null
+        settingsTrigger = null
+        settingsMenu = null
         shadowStyle = null
         bar = null
         root = null
         hostEl = null
+        settingsShellSource = null
+        settingsShellInstance = null
       }
 
       function attachUi() {
@@ -732,16 +907,28 @@ window.__ModuleLoader__.load({
           shadowStyle.textContent = SHADOW_CSS
           root.appendChild(shadowStyle)
         }
-        if (trigger === null || trigger.getRootNode() !== root) trigger = createTrigger()
-        if (trigger.parentNode !== bar) bar.appendChild(trigger)
-        if (menu === null || menu.getRootNode() !== root) menu = createMenu()
-        if (menu.parentNode !== root) root.appendChild(menu)
+        if (pluginsTrigger === null || pluginsTrigger.getRootNode() !== root) pluginsTrigger = createTrigger('panels')
+        if (pluginsTrigger.parentNode !== bar) bar.appendChild(pluginsTrigger)
+        if (pluginsMenu === null || pluginsMenu.getRootNode() !== root) pluginsMenu = createMenu('panels')
+        if (pluginsMenu.parentNode !== root) root.appendChild(pluginsMenu)
         if (barKeyTarget !== bar) {
           if (barKeyTarget !== null) {
             try { barKeyTarget.removeEventListener('keydown', onBarKeydown, true) } catch {}
           }
           bar.addEventListener('keydown', onBarKeydown, true)
           barKeyTarget = bar
+        }
+        if (settingsMenuAvailable()) {
+          if (settingsTrigger === null || settingsTrigger.getRootNode() !== root) settingsTrigger = createTrigger('settings')
+          if (settingsTrigger.parentNode !== bar) bar.appendChild(settingsTrigger)
+          // 「设置」始终紧跟在「插件」右侧。
+          if (pluginsTrigger.parentNode === bar && pluginsTrigger.nextSibling !== settingsTrigger) {
+            bar.insertBefore(settingsTrigger, pluginsTrigger.nextSibling)
+          }
+          if (settingsMenu === null || settingsMenu.getRootNode() !== root) settingsMenu = createMenu('settings')
+          if (settingsMenu.parentNode !== root) root.appendChild(settingsMenu)
+        } else if (settingsTrigger !== null || settingsMenu !== null) {
+          dropSettingsUi()
         }
         syncLabel()
       }
@@ -760,11 +947,11 @@ window.__ModuleLoader__.load({
             bar = nextBar
           }
           if (bar !== null) attachUi()
-        } else if (hostEl !== null || trigger !== null || menu !== null) {
+        } else if (hostEl !== null || pluginsTrigger !== null || pluginsMenu !== null || settingsTrigger !== null || settingsMenu !== null) {
           teardownUi()
         }
 
-        const menuReady = usable && bar !== null && trigger !== null && trigger.isConnected
+        const menuReady = usable && bar !== null && pluginsTrigger !== null && pluginsTrigger.isConnected
         if (menuReady) {
           const nav = findPanelNav(doc)
           if (nav !== null && !markedNavs.has(nav)) {
@@ -793,15 +980,17 @@ window.__ModuleLoader__.load({
       }
 
       function onDocPointerDown(event) {
-        if (!open) return
+        if (openKind === null) return
         const path = typeof event.composedPath === 'function' ? event.composedPath() : []
+        const trigger = triggerOf(openKind)
+        const menu = menuOf(openKind)
         if (trigger !== null && path.includes(trigger)) return
         if (menu !== null && path.includes(menu)) return
         closeMenu(false)
       }
 
       function onDocKeyDown(event) {
-        if (!open) return
+        if (openKind === null) return
         if (event.key === 'Escape') {
           event.preventDefault()
           event.stopPropagation()
@@ -826,10 +1015,19 @@ window.__ModuleLoader__.load({
         if (typeof ctx.locale.subscribe === 'function') {
           unsubscribeLocale = ctx.locale.subscribe(() => {
             syncLabel()
-            if (open) closeMenu(false)
+            if (openKind !== null) closeMenu(false)
           })
         }
       } catch {}
+
+      // 设置分区由各插件在运行期注册/撤销（例如登录后出现「账号与余额」）；槽账本变化时刷新「设置」入口。
+      const slotOffs = []
+      try {
+        slotOffs.push(ctx.slots.subscribe('sidebar.settings', schedule))
+        slotOffs.push(ctx.slots.subscribe('settings.section', schedule))
+      } catch (error) {
+        console.warn('[sidebar-panel-organizer] could not subscribe to settings slots', error)
+      }
 
       try { ensureUi() } catch (error) { console.warn('[sidebar-panel-organizer] top bar init failed', error) }
 
@@ -858,6 +1056,9 @@ window.__ModuleLoader__.load({
         doc.removeEventListener('keydown', onDocKeyDown, true)
         win.removeEventListener('blur', onWindowBlur)
         win.removeEventListener('resize', onWindowResize)
+        for (const off of slotOffs) {
+          try { off() } catch {}
+        }
         try { unsubscribeLocale() } catch {}
         closeMenu(false)
         teardownUi()
@@ -879,6 +1080,8 @@ window.__ModuleLoader__.load({
       const alive = React.useRef(true)
       const [selected, setSelected] = React.useState(null)
       const [applied, setApplied] = React.useState(null)
+      const [settingsMenu, setSettingsMenu] = React.useState(true)
+      const [appliedSettingsMenu, setAppliedSettingsMenu] = React.useState(true)
       const [titlebarAvailable, setTitlebarAvailable] = React.useState(true)
       const [phase, setPhase] = React.useState('loading')
       const [error, setError] = React.useState('')
@@ -918,8 +1121,11 @@ window.__ModuleLoader__.load({
           .then((data) => {
             if (cancelled || !alive.current) return
             const mode = normalizeMode(data.mode)
+            const menu = data.settingsMenu !== false
             setSelected(mode)
             setApplied(mode)
+            setSettingsMenu(menu)
+            setAppliedSettingsMenu(menu)
             setPhase('ready')
           })
           .catch((err) => {
@@ -937,8 +1143,16 @@ window.__ModuleLoader__.load({
         setError('')
       }
 
+      const chooseSettingsMenu = (event) => {
+        setSettingsMenu(!!event.target.checked)
+        setNotice('')
+        setError('')
+      }
+
       const save = () => {
-        if (selected === null || selected === applied || phase === 'saving' || phase === 'loading') return
+        const modeDirty = selected !== null && selected !== applied
+        const menuDirty = settingsMenu !== appliedSettingsMenu
+        if (selected === null || (!modeDirty && !menuDirty) || phase === 'saving' || phase === 'loading') return
         setPhase('saving')
         setError('')
         setNotice('')
@@ -946,7 +1160,7 @@ window.__ModuleLoader__.load({
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           credentials: 'same-origin',
-          body: JSON.stringify({ mode: selected }),
+          body: JSON.stringify({ mode: selected, settingsMenu }),
         })
           .then(async (response) => {
             let data = null
@@ -959,8 +1173,11 @@ window.__ModuleLoader__.load({
           .then((data) => {
             if (!alive.current) return
             const mode = typeof data.mode === 'string' ? normalizeMode(data.mode) : selected
+            const menu = typeof data.settingsMenu === 'boolean' ? data.settingsMenu : settingsMenu
             setSelected(mode)
             setApplied(mode)
+            setSettingsMenu(menu)
+            setAppliedSettingsMenu(menu)
             setPhase('ready')
             setNotice(tRef.current('saved'))
           })
@@ -995,8 +1212,9 @@ window.__ModuleLoader__.load({
       }
 
       const busy = phase === 'saving' || phase === 'loading'
-      const dirty = selected !== null && selected !== applied
+      const dirty = selected !== null && (selected !== applied || settingsMenu !== appliedSettingsMenu)
       const showTitlebarWarning = selected === 'topbar' && !titlebarAvailable
+      const settingsMenuAvailableInMode = selected === 'topbar'
       const options = [
         ['unpin', 'modeUnpin', 'modeUnpinHint'],
         ['topbar', 'modeTopbar', 'modeTopbarHint'],
@@ -1026,8 +1244,27 @@ window.__ModuleLoader__.load({
         showHeading ? h('h4', { className: 'dsh-sbo-settings-title' }, t('settingsTitle')) : null,
         showHeading ? h('p', { className: 'dsh-sbo-settings-note' }, t('settingsNote')) : null,
         h('div', { className: 'dsh-sbo-options', role: 'radiogroup', 'aria-label': t('settingsTitle') }, options),
+        h('label', {
+          className: 'dsh-sbo-option dsh-sbo-option--toggle' + (settingsMenu ? ' dsh-sbo-option--selected' : ''),
+          'data-dsh-sbo-settings-menu-option': '',
+        },
+          h('input', {
+            type: 'checkbox',
+            name: 'dsh-sbo-settings-menu',
+            checked: settingsMenu,
+            disabled: busy || selected === null,
+            onChange: chooseSettingsMenu,
+          }),
+          h('span', { className: 'dsh-sbo-option-body' },
+            h('span', { className: 'dsh-sbo-option-title' }, t('settingsMenuTitle')),
+            h('span', { className: 'dsh-sbo-option-hint' }, t('settingsMenuHint')),
+          ),
+        ),
         showTitlebarWarning
           ? h('p', { className: 'dsh-sbo-note-warn', 'data-dsh-sbo-warning': '' }, t('topbarUnavailable'))
+          : null,
+        settingsMenu && !settingsMenuAvailableInMode
+          ? h('p', { className: 'dsh-sbo-status', 'data-dsh-sbo-settings-menu-inactive': '' }, t('settingsMenuInactive'))
           : null,
         h('div', { className: 'dsh-sbo-actions' },
           h('button', {
@@ -1126,8 +1363,10 @@ window.__ModuleLoader__.load({
       }, 'sidebar-panel-organizer: sidebar entry and page')
 
       const modeRef = config && config.mode
+      const settingsMenuRef = config && config.settingsMenu
       let disposeBehavior = null
       let lastAppliedMode
+      let lastAppliedSettingsMenu = true
 
       const stopBehavior = () => {
         if (disposeBehavior === null) return
@@ -1138,12 +1377,14 @@ window.__ModuleLoader__.load({
 
       const applyCurrentMode = () => {
         const mode = normalizeMode(readConfigRef(modeRef))
-        if (mode === lastAppliedMode) return
+        const settingsMenu = readConfigRef(settingsMenuRef) !== false
+        if (mode === lastAppliedMode && settingsMenu === lastAppliedSettingsMenu) return
         lastAppliedMode = mode
+        lastAppliedSettingsMenu = settingsMenu
         stopBehavior()
         if (mode === 'off') return
         try {
-          disposeBehavior = mode === 'topbar' ? startTopbar(ctx, t) : startUnpin(ctx)
+          disposeBehavior = mode === 'topbar' ? startTopbar(ctx, t, { settingsMenu }) : startUnpin(ctx)
         } catch (error) {
           console.error('[sidebar-panel-organizer] failed to apply mode', mode, error)
           disposeBehavior = null
@@ -1151,12 +1392,15 @@ window.__ModuleLoader__.load({
       }
 
       ctx.effect(() => {
-        const unsubscribe = modeRef && typeof modeRef.subscribe === 'function'
-          ? modeRef.subscribe(applyCurrentMode)
-          : () => {}
+        const unsubscribers = []
+        for (const ref of [modeRef, settingsMenuRef]) {
+          if (ref && typeof ref.subscribe === 'function') unsubscribers.push(ref.subscribe(applyCurrentMode))
+        }
         applyCurrentMode()
         return () => {
-          try { unsubscribe() } catch {}
+          for (const unsubscribe of unsubscribers) {
+            try { unsubscribe() } catch {}
+          }
           stopBehavior()
         }
       }, 'sidebar-panel-organizer: mode behaviour')

@@ -8,6 +8,7 @@ export const name = 'sidebar-panel-organizer'
 
 const MODES = ['unpin', 'topbar', 'off']
 const DEFAULT_MODE = 'unpin'
+const DEFAULT_SETTINGS_MENU = true
 const CONFIG_PATH = '/sidebar-panel-organizer/config'
 const MAX_BODY_BYTES = 8192
 
@@ -20,6 +21,10 @@ export const Config = z.object({
     .default(DEFAULT_MODE)
     .volatile()
     .description('左侧栏全局面板入口的处理方式：unpin = 启动后自动取消固定（收进「更多」）；topbar = 隐藏左侧面板导航并移入 Windows 标题栏的「插件」下拉菜单；off = 不做处理。'),
+  settingsMenu: z.boolean()
+    .default(DEFAULT_SETTINGS_MENU)
+    .volatile()
+    .description('topbar 模式下，是否在 Windows 标题栏「插件」右侧再增加一个「设置」下拉菜单，列出设置中的各个分区并直接打开对应分区。'),
 })
 
 /** 读取 volatile 引用或普通值的当前配置值。 */
@@ -33,6 +38,19 @@ function readModeField(field) {
     }
   }
   return MODES.includes(raw) ? raw : DEFAULT_MODE
+}
+
+/** 读取 volatile 引用或普通值的当前布尔配置值。 */
+function readSettingsMenuField(field) {
+  let raw = field
+  if (raw !== null && typeof raw === 'object' && typeof raw.get === 'function') {
+    try {
+      raw = raw.get()
+    } catch {
+      raw = undefined
+    }
+  }
+  return typeof raw === 'boolean' ? raw : DEFAULT_SETTINGS_MENU
 }
 
 function sendJson(response, status, payload) {
@@ -97,6 +115,7 @@ async function readJsonBody(request, response) {
  */
 export function apply(ctx, config) {
   const currentMode = () => readModeField(config?.mode)
+  const currentSettingsMenu = () => readSettingsMenuField(config?.settingsMenu)
 
   // webServer 是可选服务：没有 Web 端的 profile 中插件仍然激活，只是不注册路由。
   ctx.inject(['webServer'], (scope) => {
@@ -106,7 +125,7 @@ export function apply(ctx, config) {
       handler: async (request, response) => {
         try {
           if (request.method === 'GET') {
-            sendJson(response, 200, { mode: currentMode() })
+            sendJson(response, 200, { mode: currentMode(), settingsMenu: currentSettingsMenu() })
             return
           }
           if (request.method !== 'POST') {
@@ -121,8 +140,19 @@ export function apply(ctx, config) {
           const body = await readJsonBody(request, response)
           if (!body.ok) return
           const mode = body.value?.mode
-          if (typeof mode !== 'string' || !MODES.includes(mode)) {
+          const settingsMenu = body.value?.settingsMenu
+          const hasMode = mode !== undefined
+          const hasSettingsMenu = settingsMenu !== undefined
+          if (!hasMode && !hasSettingsMenu) {
+            sendJson(response, 400, { error: 'mode or settingsMenu is required' })
+            return
+          }
+          if (hasMode && (typeof mode !== 'string' || !MODES.includes(mode))) {
             sendJson(response, 400, { error: `mode must be one of: ${MODES.join(', ')}` })
+            return
+          }
+          if (hasSettingsMenu && typeof settingsMenu !== 'boolean') {
+            sendJson(response, 400, { error: 'settingsMenu must be a boolean' })
             return
           }
           const entry = ctx.fiber?.entry
@@ -133,9 +163,14 @@ export function apply(ctx, config) {
           }
           await editor.edit(entry, (current) => ({
             ...(current !== null && typeof current === 'object' && !Array.isArray(current) ? current : {}),
-            mode,
+            ...(hasMode ? { mode } : {}),
+            ...(hasSettingsMenu ? { settingsMenu } : {}),
           }))
-          sendJson(response, 200, { ok: true, mode })
+          sendJson(response, 200, {
+            ok: true,
+            mode: hasMode ? mode : currentMode(),
+            settingsMenu: hasSettingsMenu ? settingsMenu : currentSettingsMenu(),
+          })
         } catch (error) {
           sendJson(response, 500, { error: error instanceof Error ? error.message : String(error) })
         }

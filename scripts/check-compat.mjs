@@ -104,6 +104,26 @@ const checks = [
     ],
     hint: '若 main 放开了菜单扩展，考虑改用原生 Menu；否则继续 HTML 菜单并核对 client.js 的菜单样式与交互。',
   },
+  {
+    name: '设置外壳 store 与 settings.section（打开设置分区）',
+    file: 'dsh/node_modules/@deepseek-ai/dsh-client-ui-settings-general/lib/client.js',
+    patterns: [
+      ['sidebar.settings 槽注册', /sidebar\.settings/],
+      ['settings.section 槽', /settings\.section/],
+      ['共享 store 单例包装（create 返回同一实例）', /create:\s*\(\)\s*=>\s*shellInstance/],
+      ['openSection 动作', /openSection/],
+    ],
+    hint: '同步更新 client.js 的 startTopbar / findSettingsShell / readSettingsSections；参考 dsh-client-ui-settings-general 的 SettingsRoot.tsx、shell-store.ts 与 dsh-client-ui-settings 的 contract/slots.ts。',
+  },
+  {
+    name: '槽账本读取 API（ctx.slots）',
+    file: 'dsh/node_modules/@deepseek-ai/dsh-client-ui-slots/lib/client.js',
+    patterns: [
+      ['entriesOfSlot 方法', /entriesOfSlot/],
+      ['subscribe(key, fn) 方法', /subscribe\(/],
+    ],
+    hint: '同步更新 client.js 的 readSettingsSections / findSettingsShell 与槽订阅；参考 dsh-client-ui-slots 的 index.ts（SlotCore.entriesOfSlot / SlotCore.subscribe）。',
+  },
 ]
 
 let failed = 0
