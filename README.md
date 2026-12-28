@@ -3,13 +3,13 @@
 DSH 插件：整理左侧栏「全局面板」里的入口（本机为「插件」「插件市场」「自动化任务」「SSH」「更多」），让「新会话」下方也可以直接显示会话列表；并可在标题栏「插件」右侧加一个「设置」下拉，直接打开设置里的各个分区（账号与余额、通用设置、插件添加的「网络代理」等）。
 
 - 本机 `desktop` profile 已安装并启用（`link:` 到本目录）。
-- 支持 DSH `0.3.x`（整个 0.3 系列，含 rc 预发布）；`topbar` 模式仅 Windows 桌面版有效。
+- 支持 DSH `0.3.x` 与 `0.4.x`（含 rc 预发布）；`topbar` 模式仅 Windows 桌面版有效。
 
 ## 安装
 
 - 本机：无需再装，直接在 **插件** 页使用。
 - **通过 GitHub 安装**（其他设备）：**插件** → 添加插件 → 输入仓库地址，例如 `https://github.com/<user>/dsh-sidebar-panel-organizer` 或 `github:<user>/dsh-sidebar-panel-organizer`；或命令行 `dsh plugin add --profile desktop "github:<user>/dsh-sidebar-panel-organizer"`，然后在 **插件** 页启用。
-  - 目标设备的 DSH 需为 `0.3.x`；GitHub 地址不经过安装源，本机需能直连 GitHub 或已配置 Git 代理。
+  - 目标设备的 DSH 需为 `0.3.x` 或 `0.4.x`；GitHub 地址不经过安装源，本机需能直连 GitHub 或已配置 Git 代理。
   - 仓库更新后如需升级：在 **插件** 页更新/重装同一仓库地址（或 `dsh plugin add` 重新执行）；提交号可用 `github:<user>/dsh-sidebar-panel-organizer#<commit>` 固定版本。
 - 本地目录安装：**插件** → 添加插件 → 本地目录，选择本目录；或 `dsh plugin add --profile <profile> "本目录"`。
 - 无构建步骤；`index.js` 是 Host 端，`client.js` 是浏览器端。
@@ -62,8 +62,8 @@ DSH 插件：整理左侧栏「全局面板」里的入口（本机为「插件�
 
 ## 验证状态
 
-- 已验证：语法、清单解析、schema 校验；本地安装后 Host 激活（`Config.listConfigs` 显示 `mode` 与 `settingsMenu` 两个 volatile 字段，默认 `mode=unpin`、`settingsMenu=true`）；Client 激活并在 `plugins.row.config` 注册 active；`scripts/check-compat.mjs` 当前 28/28 通过；实机 `Slots.listSubTree` 显示 `settings.section` 有 9 个分区（account、general、models、commandcode、agent-presets、cost-meter、qq、status-rotator、dsh-proxy），`sidebar.settings` 的 store 包装为 `create:()=>shellInstance` 单例。
-- 未验证：本会话无法操作桌面/浏览器（Computer Use 授权超时），页面实际视觉、菜单点击、配置页保存往返需在 DSH 界面确认。
+- 已验证（DSH 0.4.0-rc.1，2026-12-28）：本插件 0.1.9 在 `desktop` profile 下 Host 行 `fiberPhase=active`（此前 0.1.8 因 `engines.dsh: 0.3.x` 被 `incompatible-version` 拒绝）；`Config.listConfigs` 返回 `mode`（`unpin`/`topbar`/`off`，默认 `unpin`）与 `settingsMenu`（默认 `true`）两个 `x-cordis.volatile: true` 字段；Client `Slots.listSubTree` 中 `plugins.row.config` key `dsh-sidebar-panel-organizer#sidebar-panel-organizer`、`sidebar.panellist` id `sidebar-panel-organizer`、`main` key `sidebar-panel-organizer` 均 active；`settings.section` 有 9 个分区（account、general、models、commandcode、agent-presets、cost-meter、qq、status-rotator、dsh-proxy）；`sidebar.settings` 占位仍为 `create: () => shellInstance` 单例包装；`scripts/check-compat.mjs` 对 0.4.0-rc.1 的 `app.asar` 28/28 通过；JS 语法与清单解析通过。
+- 未验证：本会话未做页面视觉与鼠标交互实测（配置页保存往返、标题栏「插件」「设置」下拉点击、取消固定动画），需在 DSH 界面确认。
 
 ## 许可
 
@@ -72,5 +72,5 @@ DSH 插件：整理左侧栏「全局面板」里的入口（本机为「插件�
 ## 来源
 
 - 会话：`session-ffe3d36e-6ab1-4f82-9734-dccd626e7770`（2026-12-16）
-- 参考：本机 DSH 0.3.0-rc.2 安装包（`dsh-client-ui-sidebar`、`dsh-client-ui-entry-customization`、`dsh-client-modules`、preload 的 Windows 标题栏菜单）
+- 参考：本机 DSH 0.3.0-rc.2 与 0.4.0-rc.1 安装包（`dsh-client-ui-sidebar`、`dsh-client-ui-entry-customization`、`dsh-client-modules`、preload 的 Windows 标题栏菜单）
 - 相关技能：`dsh-doc`

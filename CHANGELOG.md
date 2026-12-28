@@ -1,5 +1,21 @@
 # 变更记录
 
+## 0.1.9 — 2026-12-28
+
+- **兼容 DSH 0.4.x**：`package.json` 的 `engines.dsh` 从 `0.3.x` 放宽为 `0.3.x || 0.4.x`（SemVer 范围；DSH 用 `includePrerelease: true` 匹配，因此含 0.4 的 alpha/rc 预发布）。修复 0.4.0-rc.1 下插件被 `incompatible-version` 拒绝、整包不加载的问题。
+- **0.4 契约核对结论（无代码改动）**：逐项核对 0.4.0-rc.1 的 `app.asar` 源码，本插件依赖的 8 组契约全部兼容：
+  - `dsh-client-ui-slots` 的 `lib/client.js` 与 0.3.0-rc.2 逐字节一致（13353 字节）；`entriesOfSlot`、`subscribe`、槽 entry 顶层 `store` 均未变。
+  - `dsh-client-ui-sidebar` 的 `SidebarRoot.tsx` 在面板导航/取消固定部分与 0.3 一致（`data-sidebar-toggle`、`data-sidebar-scrollport`、`sidebar.panellist`、`panelUnpin`、`panels.unpin`、`FIXED_PANEL_ID='plugins'` 都在）；差异仅在滚动条 quietBars 与 pointer 跟踪。
+  - `dsh-client-ui-layout` 仍提供 `selectPanel`、`panelInfo`（`getSnapshot`/`subscribe`）。
+  - `dsh-client-ui-plugin-manager` 仍按 `rowConfigKey(pkg.name, row.rowId)` 以 `plugins.row.config` 渲染 `view: 'page' | 'summary'`；本插件的 key `dsh-sidebar-panel-organizer#sidebar-panel-organizer` 不变。
+  - `dsh-client-modules` 与 0.3 逐字节一致，`SyncedConfigReference` / `internal/config` 不变；`schemastery` 0.4 内置 3.21.0，`volatile()` 仍在。
+  - Desktop `lib/preload-app.cjs`：`[data-windows-menu]` 的 open shadow root、`[role=menubar]`、「应用」「编辑」按钮与 `DESKTOP_IPC.windowsMenu` 调用不变（函数名 0.3 `installWindowsMenu` → 0.4 `installCaptionMenu`，仅多 Linux 终端菜单分支）。
+  - Desktop `lib/main.js` 的 `windowsMenu` handler 仍只接受 `application`/`edit`（Linux 另有 `terminal`）。
+  - `dsh-client-ui-settings-general` 仍以 `create: () => shellInstance` 包装 `sidebar.settings` 的共享 store，`actions.openSection(id)` 仍在；`settings.section` 注册形状不变。
+  - 已通读 0.4 升级指南（v0.3.0-rc.4、v0.4.0-alpha.1/2/3 共 45 条），无一条涉及本插件所用接口。
+- **文档**：README 的支持版本改为 `0.3.x` / `0.4.x`；《升级与修复指南》《原理与实现》补充 0.4.0-rc.1 的核对结论与函数改名说明。
+- **验证**：`check-compat.mjs` 对 0.4.0-rc.1 的 `app.asar` 28/28 通过；JS 语法、清单解析、`engines.dsh` 经 semver 实测（0.3.0-rc.2、0.4.0-rc.1、0.4.0、0.4.9 均匹配，0.5.0 不匹配）。
+
 ## 0.1.8 — 2026-12-22
 
 - **修复标题栏下拉菜单字体与原生子菜单不一致**：`SHADOW_CSS` 不再硬编码 `"Segoe UI Variable Text"` 优先，改为使用 CSS 系统字体关键字 `font: menu`（Chromium 从 `NONCLIENTMETRICS.lfMenuFont` 取值，与 Win32 原生菜单同源；本机中文 Windows 为 `Microsoft YaHei UI` 12px）。旧写法会让英文/数字走 Segoe UI、中文回退微软雅黑，与原生菜单（全部字符同一系统菜单字体）看起来不同。
